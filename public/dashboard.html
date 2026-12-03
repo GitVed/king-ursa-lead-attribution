@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>King Ursa - Lead attribution dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>Where do our leads come from?</h1>
+    <p class="muted small">Contact-form leads and booked meetings, by first-touch channel. Refreshes every 10s.</p>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="panel">
+      <h2>Leads and meetings by channel</h2>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--bar-soft)"></span>Leads</span>
+        <span><span class="sw" style="background:var(--bar)"></span>Leads that booked a meeting</span>
+      </div>
+      <div class="bars" id="bars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Latest leads</h2>
+      <table>
+        <thead><tr><th>#</th><th>When</th><th>Name</th><th>Company</th><th>Channel</th><th>Source</th><th>Meeting</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </section>
+
+    <p class="muted small"><a href="/">&larr; Back to the demo site</a></p>
+  </main>
+
+  <script>
+    // Escape text before putting it in HTML (lead names are user input).
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    async function load() {
+      var s = await (await fetch('/api/stats')).json();
+      var t = s.totals;
+
+      var kpis = [
+        [t.leads, 'Leads'],
+        [t.meetings, 'Meetings booked'],
+        [t.lead_to_meeting_rate + '%', 'Lead to meeting rate'],
+        [t.known_source_rate + '%', 'Leads with a known source'],
+        [t.ai_search_leads, 'Leads from AI search'],
+        [t.unmatched_meetings, 'Meetings with no matching lead']
+      ];
+      document.getElementById('kpis').innerHTML = kpis.map(function (k) {
+        return '<div class="kpi"><div class="v">' + esc(k[0]) + '</div><div class="l">' + esc(k[1]) + '</div></div>';
+      }).join('');
+
+      var max = Math.max(1, ...s.by_channel.map(function (c) { return c.leads; }));
+      document.getElementById('bars').innerHTML = s.by_channel.map(function (c) {
+        var tip = c.channel + ': ' + c.leads + ' leads, ' + c.meetings + ' booked a meeting';
+        return '<div>' + esc(c.channel) + '</div>' +
+          '<div class="track" title="' + esc(tip) + '">' +
+            '<div class="bar" style="width:' + (c.leads / max * 100) + '%"></div>' +
+            '<div class="bar met" style="width:' + (c.meetings / max * 100) + '%"></div>' +
+          '</div>' +
+          '<div class="num">' + c.leads + ' / ' + c.meetings + '</div>';
+      }).join('');
+
+      document.getElementById('recent').innerHTML = s.recent.map(function (r) {
+        return '<tr><td>' + r.id + '</td><td>' + esc(new Date(r.created_at).toLocaleString()) + '</td><td>' +
+          esc(r.name) + '</td><td>' + esc(r.company) + '</td><td>' + esc(r.channel) + '</td><td>' +
+          esc(r.source) + '</td><td>' + (r.has_meeting ? 'Yes' : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="7" class="muted">No leads yet. Run npm run seed, or submit the demo form.</td></tr>';
+    }
+
+    load();
+    setInterval(load, 10000);
+  </script>
+</body>
+</html>

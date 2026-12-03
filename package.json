@@ -1,0 +1,18 @@
+{
+  "name": "king-ursa-lead-tracker",
+  "version": "1.0.0",
+  "description": "Prototype: wires Website -> Contact form -> Meeting booked with source attribution for King Ursa.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "seed": "node --no-warnings seed.js",
+    "test": "node --no-warnings --test"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

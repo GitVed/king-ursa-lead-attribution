@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>King Ursa (demo site)</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="tracker.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <section class="panel demo">
+      <h2>Demo controls</h2>
+      <p class="muted">Pretend you are a new visitor arriving from:</p>
+      <div class="chips">
+        <a href="/?demo_referrer=https://www.perplexity.ai/search" data-reset>Perplexity</a>
+        <a href="/?utm_source=chatgpt.com" data-reset>ChatGPT link</a>
+        <a href="/?utm_source=linkedin&utm_medium=social&utm_campaign=ursa_index_q4" data-reset>LinkedIn post</a>
+        <a href="/?demo_referrer=https://www.google.com/" data-reset>Google (organic)</a>
+        <a href="/?utm_source=google&utm_medium=cpc&utm_campaign=brand" data-reset>Google ad</a>
+        <a href="/?utm_source=campaign_ai_power_10&utm_medium=pr" data-reset>PR article</a>
+        <a href="/" data-reset>Typed the URL</a>
+      </div>
+      <p class="muted small">Saved first touch: <code id="ft">none</code></p>
+    </section>
+
+    <section class="panel">
+      <h1>Work with King Ursa</h1>
+      <p class="muted">Tell us about your project.</p>
+      <form id="contact">
+        <label>Name <input name="name" required></label>
+        <label>Email <input name="email" type="email" required></label>
+        <label>Company <input name="company"></label>
+        <label>Message <textarea name="message" rows="3"></textarea></label>
+        <button type="submit">Send</button>
+      </form>
+      <div id="result" class="result" hidden></div>
+    </section>
+
+    <p class="muted small"><a href="/dashboard.html">Open the dashboard &rarr;</a></p>
+  </main>
+
+  <script>
+    // Demo links start a "new visitor": forget the old first touch first.
+    document.querySelectorAll('[data-reset]').forEach(function (a) {
+      a.addEventListener('click', function () { KUTracker.reset(); });
+    });
+    document.getElementById('ft').textContent = JSON.stringify(KUTracker.getAttribution());
+
+    var form = document.getElementById('contact');
+    var out = document.getElementById('result');
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var data = Object.fromEntries(new FormData(form));
+      data.attribution = KUTracker.getAttribution(); // <- the important line
+
+      var res = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      var body = await res.json();
+      out.hidden = false;
+      if (!res.ok) { out.textContent = 'Error: ' + body.errors.join(', '); return; }
+
+      out.innerHTML = 'Saved lead #' + body.id + ' &middot; channel: <strong>' + body.channel +
+        '</strong> (' + body.source + ')<br><button id="book">Simulate: they book a meeting</button>';
+
+      document.getElementById('book').onclick = async function () {
+        // This is what the booking tool (e.g. Calendly) would send to our webhook.
+        var r = await fetch('/api/webhooks/meeting-booked', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event_id: 'evt_' + Date.now(),
+            email: data.email,
+            scheduled_for: new Date(Date.now() + 3 * 864e5).toISOString()
+          })
+        });
+        var b = await r.json();
+        out.innerHTML += '<br>Meeting booked &rarr; linked to lead #' + b.matched_lead + ' (' + b.channel + ')';
+      };
+      form.reset();
+    });
+  </script>
+</body>
+</html>
